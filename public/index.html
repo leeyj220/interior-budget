@@ -251,6 +251,8 @@ body.lock{overflow:hidden}
 .vi{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14.5px}
 .vi a{color:var(--navy2);font-weight:600;text-decoration:none}
 .vm{font-size:14px;color:var(--mut)}
+.vg{grid-column:1/-1;margin:10px 0 -2px;font-size:16px;display:flex;gap:8px;align-items:baseline}.vg:first-child{margin-top:0}.vg small{font-size:13px;color:var(--mut);font-weight:400}
+.nocall{color:var(--acc2);font-size:14px}
 .vest{font-size:14.5px}.vest b{font-variant-numeric:tabular-nums}
 .chk{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .chk label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px 6px 8px;min-height:40px;font-size:14px;cursor:pointer}
@@ -479,13 +481,14 @@ $('chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)
 ['fStatus','fSort'].forEach(i=>$(i).addEventListener('change',renderList));
 $('fQ').addEventListener('input',renderList);
 function renderV(){
- const arr=[...vendors.values()].sort((a,b)=>(b.chosen?1:0)-(a.chosen?1:0)||(TI[a.trade]??99)-(TI[b.trade]??99)||(a.created||0)-(b.created||0));
+ const arr=[...vendors.values()].sort((a,b)=>(TI[a.trade]??99)-(TI[b.trade]??99)||(b.chosen?1:0)-(a.chosen?1:0)||(a.created||0)-(b.created||0));
  const c1=arr.filter(v=>v.contacted).length,c2=arr.filter(v=>v.quoted).length,c3=arr.filter(v=>v.chosen).length;
  $('vSum').textContent=arr.length?`${arr.length}곳 · 연락 ${c1} · 견적 받음 ${c2} · 선택 ${c3}`:'업체를 추가해 연락·견적 상황을 체크해요';
  if(!arr.length){$('vList').innerHTML='<div class="empty" style="grid-column:1/-1"><b>아직 업체가 없어요</b><p>추천받은 업체를 ‘+ 업체 추가’로 넣고, 연락했는지·견적서 받았는지 체크해 보세요.</p></div>';return}
- $('vList').innerHTML=arr.map(v=>{const ph=String(v.phone||'').replace(/[^\d+]/g,''),ig=String(v.insta||'').replace(/^@/,'').replace(/[^\w.]/g,'');
-  return `<div class="vc${v.chosen?' ch':''}" data-v="${esc(v.id)}"><div class="vt"><b>${esc(v.name)}<span class="tg">${esc(TN[v.trade]||'기타')}${v.chosen?' · 선택한 업체':''}</span></b><button type="button" class="ve" data-ve="${esc(v.id)}">수정</button></div>
-  <div class="vi">${ph?`<a href="tel:${esc(ph)}">${esc(v.phone)}</a>`:''}${ig?`<a href="https://instagram.com/${esc(ig)}" target="_blank" rel="noopener">@${esc(ig)}</a>`:''}</div>
+ let prevT=null;
+ $('vList').innerHTML=arr.map(v=>{const gh=v.trade!==prevT?`<h3 class="vg">${esc(TN[v.trade]||'기타')}<small>${arr.filter(x=>x.trade===v.trade).length}곳</small></h3>`:'';prevT=v.trade;const ph=String(v.phone||'').replace(/[^\d+]/g,''),ig=String(v.insta||'').replace(/^@/,'').replace(/[^\w.]/g,'');
+  return gh+`<div class="vc${v.chosen?' ch':''}" data-v="${esc(v.id)}"><div class="vt"><b>${esc(v.name)}${v.chosen?'<span class="tg">선택한 업체</span>':''}</b><button type="button" class="ve" data-ve="${esc(v.id)}">수정</button></div>
+  <div class="vi">${ph?`<a href="tel:${esc(ph)}">${esc(v.phone)}</a>`:'<span class="nocall">연락처 없음 · 셀인 카페에서 검색</span>'}${ig?`<a href="https://instagram.com/${esc(ig)}" target="_blank" rel="noopener">@${esc(ig)}</a>`:''}</div>
   ${num(v.est)?`<div class="vest">대략 견적 <b>${esc(won(v.est))}</b></div>`:''}${v.memo?`<div class="vm">${esc(v.memo)}</div>`:''}
   <div class="chk"><label><input type="checkbox" data-f="contacted" ${v.contacted?'checked':''}>연락함</label><label><input type="checkbox" data-f="quoted" ${v.quoted?'checked':''}>견적서 받음</label><label><input type="checkbox" data-f="chosen" ${v.chosen?'checked':''}>선택</label></div></div>`}).join('');
 }

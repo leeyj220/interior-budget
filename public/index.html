@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>인테리어 견적·구매 기록</title>
+<meta name="claude:search" content="집 인테리어 공사의 공정별 견적, 시공비, 자재와 조명 같은 구매 품목을 하나씩 기록하는 가계부 앱입니다. 품목, 수량, 단가, 구매처, 날짜와 상태를 넣고 공정별 예산을 적으면 공정별 예산 대비 막대그래프와 공정별 상세표가 자동으로 만들어집니다. 남색 머리띠 위에 큰 합계 숫자, 아래에 공정별 막대와 품목 카드 목록이 있는 리모델링 예산 관리표, 견적 비교표입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121519);--ink:light-dark(#1d232a,#e8ebee);--mut:light-dark(#66707a,#9aa4ad);--line:light-dark(#e3e6e9,#2a3037);--card:light-dark(#f6f7f8,#1a1f24);--navy:#3E5C76;--navy2:light-dark(#3E5C76,#7f9fbb);--soft:light-dark(#c9d5e0,#3b4d5e);--acc:#C06A2B;--acc2:light-dark(#b05e22,#e39557)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--navy);color:#fff}
+.top h1{font-size:clamp(28px,4.4vw,46px);line-height:1.05;margin:0 0 6px;font-weight:700}
+.top p{margin:0;color:#d6e0ea;font-size:15px}
+.head{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+.add{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:12px 20px;min-height:48px;font-weight:600;font-size:16px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:26px}
+.kpi{border-top:1px solid #6f8aa2;padding-top:10px}
+.kpi span{display:block;font-size:14px;color:#c6d3df}
+.kpi b{display:block;font-size:clamp(24px,3.4vw,36px);line-height:1.15;font-weight:600;font-variant-numeric:tabular-nums}
+.kpi small{font-size:13px;color:#c6d3df}
+.kpi.hi b{color:#ffd2ad}
+#note{display:none;margin-top:16px;background:#2c4458;padding:10px 14px;border-radius:8px;font-size:14px;color:#e6edf3}
+</style>
+<header class="top band">
+ <div class="wrap">
+  <div class="head">
+   <div>
+    <h1>인테리어 견적·구매 기록</h1>
+    <p>공정별 견적·시공비와 하나씩 사는 자재·조명을 한곳에</p>
+   </div>
+   <button class="add" id="addBtn" type="button">+ 항목 추가</button>
+  </div>
+  <div class="kpis">
+   <div class="kpi"><span>결제 완료</span><b id="kPaid">0원</b><small id="kPaidN">0건</small></div>
+   <div class="kpi"><span>예상 총액 (결제 + 예정)</span><b id="kTotal">0원</b><small id="kPlanN">예정 0건</small></div>
+   <div class="kpi"><span>총 예산</span><b id="kBudget">—</b><small>공정별 예산 합계</small></div>
+   <div class="kpi hi"><span id="kLeftL">예산 대비 남은 금액</span><b id="kLeft">—</b><small id="kQuote">견적 비교중 0건 (합계 제외)</small></div>
+  </div>
+  <div id="note"></div>
+ </div>
+</header>
+
+<style>
+.sec h2{font-size:22px;margin:0 0 4px;line-height:1.2}
+.sec .sub{margin:0 0 18px;color:var(--mut);font-size:14px}
+.rows{display:grid;gap:10px;margin-top:14px}
+.ex{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:14px;font-size:13px;color:var(--mut)}
+.bud summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--navy2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;list-style-position:inside}
+.bud summary::marker{color:var(--acc2)}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) auto;gap:12px;align-items:center}
+.rn{font-weight:600;font-size:15px;line-height:1.2}
+.rn small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.track{position:relative;height:22px;background:var(--card);border-radius:5px;overflow:visible}
+.track i{position:absolute;top:0;bottom:0;left:0;border-radius:5px 0 0 5px}
+.track .pd{background:var(--navy2)}
+.track .pl{background:var(--soft)}
+.track .mk{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--acc2);display:none}
+.nums{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.nums .sum{font-variant-numeric:tabular-nums;font-weight:600;min-width:7.5em;text-align:right;font-size:15px}
+.nums .sum.over{color:var(--acc2)}
+.nums label{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px}
+.nums input{width:8.5em;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:6px 8px;font-size:16px;text-align:right}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}.track{grid-column:1;grid-row:2}.nums{display:contents}.nums .sum{grid-column:2;grid-row:1}.nums label{grid-column:2;grid-row:2}.nums input{width:7.5em;min-height:38px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi b{font-size:22px}}
+</style>
+<section class="sec band">
+ <div class="wrap">
+  <h2>공정별 합계</h2>
+  <p class="sub">공정마다 예산을 적어두면 견적을 받았을 때 많이 나온 건지 바로 보여요. 감이 안 오면 아래에서 예시 예산을 불러와 고쳐 써도 돼요.</p>
+  <div class="chart"><svg id="chart" role="img" aria-label="공정별 예산과 실제 금액 막대그래프"></svg></div>
+  <div class="legend" style="margin:6px 0 22px"><span><i style="background:var(--navy2)"></i>결제 완료</span><span><i style="background:var(--soft)"></i>구매 예정</span><span><i style="border:2px solid var(--acc2);background:none"></i>예산 (참고)</span></div>
+  <details id="budDet" class="bud"><summary>공정별 예산 보기·고치기</summary><div class="ex"><button type="button" class="ghost" id="exBtn">예시 예산 불러오기 (25평 아파트 예시)</button><span>비어 있는 칸만 채워요. 예시 집 기준이라 평수·자재에 따라 달라져요.</span></div><div class="rows" id="rows"></div></details>
+ </div>
+</section>
+
+<style>
+.list{border-top:1px solid var(--line)}
+.chart{width:100%}.chart svg{display:block;width:100%;height:300px}
+.chart text{font-size:12.5px;fill:var(--mut)}.chart .v{fill:var(--ink);font-weight:600}
+.tabs{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.tabs button{border:0;background:var(--bg);min-height:42px;padding:8px 16px;font-size:14px}
+.tabs button[aria-pressed=true]{background:var(--navy);color:#fff}
+.dt{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.dg{background:var(--card);border-radius:12px;padding:14px 16px}
+.dg h4{margin:0 0 2px;font-size:17px;display:flex;justify-content:space-between;gap:10px}
+.dg .bs{font-size:13px;color:var(--mut);margin-bottom:8px}
+.dg .bs.over{color:var(--acc2)}
+.dg table{width:100%;border-collapse:collapse;font-size:14.5px}
+.dg td{padding:7px 4px;border-top:1px solid var(--line);vertical-align:top}
+.dg td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dg td.m{color:var(--mut);font-size:13.5px}
+.dg tr.f td{font-weight:700;border-top:2px solid var(--ink)}
+.dg tr.q td{color:var(--mut)}
+.dg tr[data-id]{cursor:pointer}
+.att{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.att a,.att span{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--bg);color:var(--navy2);text-decoration:none}
+.att button{border:0;background:none;color:var(--acc2);padding:0 0 0 6px;font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px;scrollbar-width:thin}
+.chip{flex:none;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;min-height:40px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.chip small{opacity:.75;margin-left:4px}
+.bar select,.bar input{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;font-size:16px}
+.bar input{flex:1 1 180px}
+.ghost{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:44px;padding:8px 14px;font-size:14px}
+.cards{display:grid;gap:8px}
+.card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:14px 16px;background:var(--card);border-radius:10px;cursor:pointer;border:1px solid transparent}
+.card:hover{border-color:var(--line)}
+.card .nm{font-weight:600;font-size:16px;line-height:1.3}
+.card .am{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.card .meta{grid-column:1/-1;color:var(--mut);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.card .meta a{color:var(--navy2)}
+.pill{display:inline-block;font-size:12.5px;padding:1px 9px;border-radius:999px;font-weight:600;line-height:1.6}
+.pill.paid{background:var(--navy);color:#fff}
+.pill.plan{background:var(--soft);color:light-dark(#1d2f3f,#e8eef3)}
+.pill.quote{border:1px solid var(--acc2);color:var(--acc2)}
+.card.quote{opacity:.85}
+.card .memo{grid-column:1/-1;font-size:14px;color:var(--ink);opacity:.85}
+.groupsum{display:flex;justify-content:space-between;color:var(--mut);font-size:14px;padding:6px 4px 2px}
+.empty{padding:34px 20px;text-align:center;background:var(--card);border-radius:12px;color:var(--mut)}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+.empty p{margin:6px auto;max-width:34em;font-size:15px}
+</style>
+<section class="sec band list">
+ <div class="wrap">
+  <h2>품목·견적 목록</h2>
+  <p class="sub">카드를 누르면 수정할 수 있어요. 업체 견적은 상태를 ‘견적 비교중’으로 두면 합계에서 빠지고 비교용으로만 보여요.</p>
+  <div class="tabs" id="tabs"><button type="button" data-v="cards" aria-pressed="true">품목 카드</button><button type="button" data-v="detail" aria-pressed="false">공정별 상세</button></div>
+  <div class="chips" id="chips"></div>
+  <div class="bar">
+   <select id="fStatus" aria-label="상태 필터">
+    <option value="all">모든 상태</option>
+    <option value="paid">결제 완료</option>
+    <option value="plan">구매 예정</option>
+    <option value="quote">견적 비교중</option>
+   </select>
+   <select id="fSort" aria-label="정렬">
+    <option value="date">최근 날짜순</option>
+    <option value="amt">금액 큰 순</option>
+    <option value="trade">공정순</option>
+   </select>
+   <input id="fQ" type="search" placeholder="품목·구매처·메모 검색" aria-label="검색">
+   <button class="ghost" id="copyBtn" type="button">엑셀용 복사</button>
+  </div>
+  <div class="groupsum" id="fSum"></div>
+  <div class="cards" id="cards"></div>
+  <div class="dt" id="detail" hidden></div>
+ </div>
+</section>
+
+<style>
+.ov{position:fixed;inset:0;background:rgb(10 16 22/.55);display:none;align-items:flex-start;justify-content:center;padding:max(3vh,12px) 12px;overflow-y:auto;z-index:10}
+.ov.on{display:flex}
+.dlg{background:var(--bg);width:min(640px,100%);border-radius:14px;padding:20px clamp(16px,3vw,26px) 22px}
+.dlg h3{margin:0;font-size:22px}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:-4px 0 14px}
+.x{width:44px;height:44px;border:0;border-radius:50%;background:var(--card);font-size:18px;line-height:1;flex:none}
+body.lock{overflow:hidden}
+.fab{display:none}
+@media(max-width:640px){
+ .ov{padding:0;align-items:stretch}
+ .dlg{border-radius:0;min-height:100%;width:100%;padding:12px 16px 0;padding-top:max(12px,env(safe-area-inset-top))}
+ .dh{position:sticky;top:0;background:var(--bg);z-index:2;padding:6px 0 10px;margin:0 0 8px;border-bottom:1px solid var(--line)}
+ .acts{position:sticky;bottom:0;background:var(--bg);margin:14px -16px 0;padding:12px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+ .acts div{flex:1}.acts .save{flex:1}
+ .fab{display:flex;position:fixed;right:16px;bottom:max(18px,env(safe-area-inset-bottom));z-index:8;width:60px;height:60px;border-radius:50%;background:var(--acc);color:#fff;border:0;font-size:30px;line-height:1;align-items:center;justify-content:center;box-shadow:0 6px 18px rgb(0 0 0/.25)}
+ .top .add{display:none}
+ .bar{display:grid;grid-template-columns:1fr 1fr}
+ .bar input{grid-column:1/-1;order:-1}
+ .bar .ghost{grid-column:1/-1}
+ .toast{bottom:calc(90px + env(safe-area-inset-bottom))}
+ .sec h2{font-size:20px}
+ .chart svg{height:240px}
+ .card{padding:12px 14px}
+ .dg{padding:12px}.dg td.m{display:none}
+ body{padding-bottom:90px}
+}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid .w{grid-column:1/-1}
+.grid label{display:grid;gap:4px;font-size:13.5px;color:var(--mut)}
+.grid input,.grid select,.grid textarea{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;font-size:16px;color:var(--ink);width:100%}
+.grid textarea{min-height:70px;resize:vertical}
+.q3{display:grid;grid-template-columns:1fr .8fr 1.4fr;gap:8px}
+.calc{font-size:14px;color:var(--mut);margin-top:2px}
+.calc b{color:var(--ink);font-variant-numeric:tabular-nums}
+.acts{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:18px}
+.acts div{display:flex;gap:10px}
+.save{background:var(--navy);color:#fff;border:0;border-radius:10px;min-height:46px;padding:10px 22px;font-weight:600}
+.del{background:none;border:1px solid var(--line);border-radius:10px;min-height:46px;padding:10px 16px;color:var(--acc2)}
+.del.sure{background:var(--acc);color:#fff;border-color:var(--acc)}
+.err{color:var(--acc2);font-size:14px;min-height:1.2em;margin-top:8px}
+@media(max-width:520px){.grid{grid-template-columns:minmax(0,1fr)}}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d232a;color:#fff;border-radius:10px;padding:10px 12px 10px 16px;display:none;gap:12px;align-items:center;z-index:20;font-size:15px;max-width:calc(100% - 24px)}
+.toast.on{display:flex}
+.toast button{background:none;border:1px solid #6d7781;color:#fff;border-radius:8px;min-height:38px;padding:4px 12px}
+</style>
+<style>
+.bk{border-top:1px solid var(--line)}
+.bk .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.bk textarea{width:100%;min-height:110px;margin-top:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px;font-size:14px;display:none}
+.bk textarea.on{display:block}
+.bk .warn{color:var(--acc2)}
+</style>
+<section class="sec band bk">
+ <div class="wrap">
+  <h2>저장과 백업</h2>
+  <p class="sub">로그인 없이 쓰는 대신, 입력한 내용은 <b>지금 이 폰(브라우저)에만</b> 저장돼요. 다른 사람에게는 보이지 않고, 브라우저 기록을 지우거나 다른 기기로 바꾸면 사라져요. 가끔 백업을 복사해서 메모장이나 카톡 나에게 보내기에 붙여두세요.</p>
+  <div class="btns">
+   <button type="button" class="ghost" id="bkCopy">백업 복사</button>
+   <button type="button" class="ghost" id="bkLoad">백업 불러오기</button>
+   <button type="button" class="ghost warn" id="bkClear">전체 지우기</button>
+  </div>
+  <textarea id="bkText" placeholder="복사해둔 백업 내용을 여기에 붙여넣고 아래 버튼을 누르세요" aria-label="백업 붙여넣기"></textarea>
+  <div class="btns" id="bkGoWrap" style="display:none"><button type="button" class="save" id="bkGo">이 내용으로 불러오기</button></div>
+ </div>
+</section>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+ <form class="dlg" id="form" novalidate>
+  <div class="dh"><h3 id="dTitle">항목 추가</h3><button type="button" class="x" id="xBtn" aria-label="닫기">✕</button></div>
+  <div class="grid">
+   <label>공정<select id="f-trade" required></select></label>
+   <label>구분<select id="f-kind">
+    <option value="prod">자재·제품 구매</option>
+    <option value="work">시공비·견적</option>
+   </select></label>
+   <label class="w">품목명<input id="f-name" required placeholder="예: 거실 2인치 매입등, 도배 전체 시공"></label>
+   <label>규격·모델<input id="f-spec" placeholder="예: 3000K, 600×600"></label>
+   <label>위치·공간<input id="f-loc" placeholder="예: 거실, 안방 욕실"></label>
+   <div class="w">
+    <div class="q3">
+     <label>수량<input id="f-qty" type="number" inputmode="decimal" min="0" step="any" value="1"></label>
+     <label>단위<input id="f-unit" placeholder="EA, BOX, 식"></label>
+     <label>단가 (원)<input id="f-price" type="number" inputmode="numeric" min="0" step="any"></label>
+    </div>
+   </div>
+   <label class="w">금액 (원) · 비워두면 수량 × 단가<input id="f-amount" type="number" inputmode="numeric" step="any" placeholder="견적 총액처럼 바로 적어도 돼요"></label>
+   <div class="w calc" id="calc">합계 <b>0원</b></div>
+   <label>상태<select id="f-status">
+    <option value="paid">결제 완료</option>
+    <option value="plan">구매 예정</option>
+    <option value="quote">견적 비교중</option>
+   </select></label>
+   <label>날짜<input id="f-date" type="date"></label>
+   <label>구매처·업체<input id="f-vendor" placeholder="예: 오늘의집, ○○인테리어"></label>
+   <label>링크<input id="f-url" type="url" inputmode="url" placeholder="https://"></label>
+   <label class="w">메모<textarea id="f-memo" placeholder="예: 계약금 30% 선입금, 색상 추후 결정"></textarea></label>
+  </div>
+  <div class="err" id="err"></div>
+  <div class="acts">
+   <button class="del" id="delBtn" type="button">삭제</button>
+   <div><button class="ghost" id="cancelBtn" type="button">닫기</button><button class="save" type="submit">저장</button></div>
+  </div>
+ </form>
+</div>
+<button class="fab" id="fab" type="button" aria-label="항목 추가">+</button>
+<div class="toast" id="toast"><span id="toastT"></span><button id="undoBtn" type="button">되돌리기</button></div>
+
+<script>
+{
+const T=[['demo','철거'],['elec','전기'],['light','조명'],['wood','목공'],['tile','타일·욕실'],['paper','도배'],['floor','마루'],['film','필름'],['kitchen','주방 가구'],['furn','제작가구'],['appl','가전·설비'],['etc','기타']];
+const TN=Object.fromEntries(T),TI=Object.fromEntries(T.map((t,i)=>[t[0],i]));
+const S={paid:'결제 완료',plan:'구매 예정',quote:'견적 비교중'};
+const K={prod:'자재·제품',work:'시공비·견적'};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=n=>Math.round(Number(n)||0).toLocaleString('ko-KR')+'원';
+const num=v=>{const n=parseFloat(String(v??'').replace(/[^\d.\-]/g,''));return isFinite(n)?n:0};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const KEY='interior-tracker-v1';let items=new Map(),budgets={},db=null,att=[],view='cards',editing=null,manual=false,lastDel=null,filt='all',toastTimer=0;
+
+/* rows built once, patched later */
+$('rows').innerHTML=T.map(([k,n])=>`<div class="row" data-k="${k}"><div class="rn">${n}<small>0건</small></div><div class="track"><i class="pd"></i><i class="pl"></i><b class="mk"></b></div><div class="nums"><span class="sum">0원</span><label>예산 <input inputmode="numeric" data-b="${k}" aria-label="${n} 예산" placeholder="—"></label></div></div>`).join('');
+$('chips').innerHTML=[['all','전체'],...T].map(([k,n])=>`<button type="button" class="chip" data-t="${k}" aria-pressed="${k==='all'}">${n}<small>0</small></button>`).join('');
+$('f-trade').innerHTML=T.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
+
+function sums(){
+ const by={};T.forEach(([k])=>by[k]={paid:0,plan:0,quote:0,n:0});
+ let paid=0,plan=0,pn=0,ln=0,qn=0;
+ for(const it of items.values()){const b=by[it.trade]||by.etc,a=num(it.amount);b.n++;
+  if(it.status==='paid'){b.paid+=a;paid+=a;pn++}else if(it.status==='plan'){b.plan+=a;plan+=a;ln++}else{b.quote+=a;qn++}}
+ return{by,paid,plan,pn,ln,qn};
+}
+function render(){
+ const s=sums(),bud=Object.values(budgets).reduce((a,b)=>a+(num(b)),0);
+ $('kPaid').textContent=won(s.paid);$('kPaidN').textContent=s.pn+'건';
+ $('kTotal').textContent=won(s.paid+s.plan);$('kPlanN').textContent='예정 '+s.ln+'건';
+ $('kBudget').textContent=bud?won(bud):'—';
+ if(bud){const left=bud-(s.paid+s.plan);$('kLeftL').textContent=left<0?'예산 초과':'예산 대비 남은 금액';$('kLeft').textContent=won(Math.abs(left))}
+ else{$('kLeftL').textContent='예산 대비 남은 금액';$('kLeft').textContent='—'}
+ $('kQuote').textContent='견적 비교중 '+s.qn+'건 (합계 제외)';
+ let max=1;T.forEach(([k])=>{const b=s.by[k];max=Math.max(max,b.paid+b.plan,num(budgets[k]))});
+ document.querySelectorAll('.row').forEach(r=>{const k=r.dataset.k,b=s.by[k],bg=num(budgets[k]),tot=b.paid+b.plan;
+  r.querySelector('.rn small').textContent=b.n+'건'+(b.quote?` · 견적 ${Math.round(b.quote/10000).toLocaleString('ko-KR')}만`:'');
+  r.querySelector('.pd').style.width=(b.paid/max*100)+'%';
+  const pl=r.querySelector('.pl');pl.style.left=(b.paid/max*100)+'%';pl.style.width=(b.plan/max*100)+'%';pl.style.borderRadius=b.paid?'0':'5px 0 0 5px';
+  const mk=r.querySelector('.mk');mk.style.display=bg?'block':'none';mk.style.left='calc('+(bg/max*100)+'% - 1px)';
+  const sm=r.querySelector('.sum');sm.textContent=won(tot);sm.classList.toggle('over',!!bg&&tot>bg);
+  const inp=r.querySelector('input');if(document.activeElement!==inp)inp.value=bg?bg.toLocaleString('ko-KR'):'';
+ });
+ const cnt={all:items.size};for(const it of items.values())cnt[it.trade]=(cnt[it.trade]||0)+1;
+ document.querySelectorAll('.chip').forEach(c=>{c.querySelector('small').textContent=cnt[c.dataset.t]||0;c.setAttribute('aria-pressed',c.dataset.t===filt)});
+ drawChart();renderList();
+}
+function drawChart(){
+ const svg=$('chart'),W=svg.clientWidth||600,H=300,pb=48,pt=24,s=sums();
+ const ks=T.map(t=>t[0]).filter(k=>num(budgets[k])||s.by[k].paid+s.by[k].plan);
+ if(!ks.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">예산이나 항목을 넣으면 그래프가 그려져요</text>`;return}
+ let mx=1;ks.forEach(k=>mx=Math.max(mx,num(budgets[k]),s.by[k].paid+s.by[k].plan));
+ const cw=W/ks.length,bw=Math.min(36,cw*.32),y=v=>H-pb-(v/mx)*(H-pb-pt),sm=W<520;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ svg.innerHTML=`<line x1="0" x2="${W}" y1="${H-pb}" y2="${H-pb}" stroke="var(--line)"/>`+ks.map((k,i)=>{const cx=cw*i+cw/2,b=num(budgets[k]),p=s.by[k].paid,l=s.by[k].plan,a=p+l;
+  const lab=v=>v>=10000?Math.round(v/10000).toLocaleString('ko-KR'):(v?'<1':'0');
+  return `${b?`<rect x="${cx-bw-2}" y="${y(b)}" width="${bw}" height="${H-pb-y(b)}" fill="none" stroke="var(--acc2)" stroke-width="2" rx="3"/>${sm?'':`<text x="${cx-bw/2-2}" y="${y(b)-6}" text-anchor="middle">${lab(b)}</text>`}`:''}
+  <rect x="${cx+2}" y="${y(p)}" width="${bw}" height="${H-pb-y(p)}" fill="var(--navy2)"/><rect x="${cx+2}" y="${y(a)}" width="${bw}" height="${y(p)-y(a)}" fill="var(--soft)"/>
+  ${a?`<text class="v" x="${cx+2+bw/2}" y="${y(a)-6}" text-anchor="middle">${lab(a)}</text>`:''}
+  <text x="${cx}" y="${H-pb+18}" text-anchor="middle" ${sm?`transform="rotate(-35 ${cx} ${H-pb+18})" style="text-anchor:end"`:''}>${esc(TN[k])}</text>`}).join('')+`<text x="0" y="12">단위 만원</text>`;
+}
+const chartRO=new ResizeObserver(()=>drawChart());chartRO.observe($('chart'));
+function renderDetail(arr){
+ const by={};arr.forEach(([id,it])=>(by[it.trade]=by[it.trade]||[]).push([id,it]));
+ const ks=T.map(t=>t[0]).filter(k=>by[k]);
+ if(!ks.length){$('detail').innerHTML='<div class="empty">조건에 맞는 항목이 없어요.</div>';return}
+ $('detail').innerHTML=ks.map(k=>{const rows=by[k],fin=rows.reduce((a,[,it])=>a+(it.status==='quote'?0:num(it.amount)),0),b=num(budgets[k]);
+  return `<div class="dg"><h4><span>${esc(TN[k])}</span><span>${esc(won(fin))}</span></h4><div class="bs${b&&fin>b?' over':''}">${b?`예산 ${esc(won(b))} · ${fin>b?'초과 '+esc(won(fin-b)):'남음 '+esc(won(b-fin))}`:'예산 미입력'}</div>
+  <table><tbody>${rows.map(([id,it])=>`<tr data-id="${esc(id)}" class="${it.status==='quote'?'q':''}"><td>${esc(it.name)}${it.status==='quote'?' (견적)':it.status==='plan'?' (예정)':''}</td><td class="n">${esc(won(it.amount))}</td><td class="m">${esc([it.vendor,it.memo].filter(Boolean).join(' · '))}${(it.files||[]).length?` · 첨부 ${it.files.length}`:''}</td></tr>`).join('')}
+  <tr class="f"><td>최종</td><td class="n">${esc(won(fin))}</td><td class="m">견적 비교중 제외</td></tr></tbody></table></div>`}).join('');
+}
+function renderList(){
+ const st=$('fStatus').value,q=$('fQ').value.trim().toLowerCase(),so=$('fSort').value;
+ let arr=[...items.entries()].filter(([,it])=>(filt==='all'||it.trade===filt)&&(st==='all'||it.status===st)&&(!q||[it.name,it.spec,it.loc,it.vendor,it.memo].join(' ').toLowerCase().includes(q)));
+ arr.sort(([,a],[,b])=>so==='amt'?num(b.amount)-num(a.amount):so==='trade'?(TI[a.trade]??99)-(TI[b.trade]??99)||String(b.date||'').localeCompare(String(a.date||'')):String(b.date||'').localeCompare(String(a.date||''))||(b.created||0)-(a.created||0));
+ if(!items.size){$('fSum').textContent='';$('detail').hidden=true;$('cards').hidden=false;$('cards').innerHTML=`<div class="empty"><b>아직 기록이 없어요</b><p>산 물건이나 받은 견적을 ‘+ 항목 추가’로 하나씩 넣어보세요. 공정·수량·단가만 적으면 합계는 알아서 계산돼요.</p><p>업체 견적은 구분을 ‘시공비·견적’, 상태를 ‘견적 비교중’으로 두면 업체끼리 비교만 되고 합계에는 안 들어가요. 계약하면 ‘결제 완료’나 ‘구매 예정’으로 바꾸면 됩니다.</p></div>`;return}
+ const tot=arr.reduce((a,[,it])=>a+(it.status==='quote'?0:num(it.amount)),0);
+ $('fSum').innerHTML=`<span>${arr.length}건 표시</span><span>합계(견적 제외) ${esc(won(tot))}</span>`;
+ if(!arr.length){$('cards').innerHTML='<div class="empty">조건에 맞는 항목이 없어요.</div>';return}
+ const dv=view==='detail';$('cards').hidden=dv;$('detail').hidden=!dv;if(dv){renderDetail(arr);return}
+ $('cards').innerHTML=arr.map(([id,it])=>{
+  const q=num(it.qty),p=num(it.price),u=/^https:\/\//i.test(it.url||'')?it.url:'';
+  const meta=[TN[it.trade]||'기타',K[it.kind],it.loc,it.spec,(p&&q)?`${q.toLocaleString('ko-KR')}${it.unit||''} × ${won(p)}`:'',it.date].filter(Boolean).map(esc).map(x=>`<span>${x}</span>`).join('');
+  const ven=it.vendor?(u?`<span><a href="${esc(u)}" target="_blank" rel="noopener">${esc(it.vendor)}</a></span>`:`<span>${esc(it.vendor)}</span>`):(u?`<span><a href="${esc(u)}" target="_blank" rel="noopener">링크</a></span>`:'');
+  return `<div class="card ${esc(it.status)}" role="button" tabindex="0" data-id="${esc(id)}"><div class="nm">${esc(it.name)}</div><div class="am">${esc(won(it.amount))}</div><div class="meta"><span class="pill ${esc(it.status)}">${esc(S[it.status]||'')}</span>${meta}${ven}</div>${it.memo?`<div class="memo">${esc(it.memo)}</div>`:''}${(it.files||[]).length?`<div class="att">${it.files.map(f=>`<a href="/_blob/${encodeURIComponent(f.id)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join('')}</div>`:''}</div>`}).join('');
+}
+
+/* form */
+function calc(){const a=$('f-amount').value!==''?num($('f-amount').value):num($('f-qty').value)*num($('f-price').value);$('calc').innerHTML='합계 <b>'+esc(won(a))+'</b>';return a}
+function open(id){
+ editing=id||null;const it=id?items.get(id):null;$('err').textContent='';
+ $('dTitle').textContent=it?'항목 수정':'항목 추가';$('delBtn').style.visibility=it?'visible':'hidden';$('delBtn').classList.remove('sure');$('delBtn').textContent='삭제';
+ const d=it||{trade:filt!=='all'?filt:'light',kind:'prod',qty:1,status:'paid',date:today()};
+ ['trade','kind','name','spec','loc','qty','unit','price','vendor','url','date','status','memo'].forEach(f=>$('f-'+f).value=d[f]??'');
+ manual=!!it&&num(it.amount)!==num(it.qty)*num(it.price);$('f-amount').value=manual?(it.amount??''):'';
+ att=[...(it?.files||[])];calc();$('ov').classList.add('on');$('ov').scrollTop=0;document.body.classList.add('lock');if(innerWidth>640)setTimeout(()=>$('f-name').focus(),30);
+}
+function close(){$('ov').classList.remove('on');document.body.classList.remove('lock');editing=null}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({v:1,items:Object.fromEntries(items),budgets,saved:Date.now()}))}catch(e){note('저장하지 못했어요. 브라우저 저장 공간이나 설정을 확인해 주세요.')}}
+function put(id,data){items.set(id,data);save();render()}
+function del(id){const it=items.get(id);if(!it)return;items.delete(id);save();render();lastDel={id,it};$('undoBtn').onclick=null;toast('‘'+it.name+'’ 삭제됨',1)}
+function toast(t,u){$('toastT').textContent=t;$('undoBtn').style.display=u?'':'none';$('toast').classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('on'),7000)}
+function note(t){$('note').textContent=t;$('note').style.display=t?'block':'none'}
+
+$('form').addEventListener('submit',e=>{e.preventDefault();
+ const name=$('f-name').value.trim();if(!name){$('err').textContent='품목명을 적어주세요.';$('f-name').focus();return}
+ const id=editing||(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+ const old=items.get(id);
+ const data={id,trade:$('f-trade').value,kind:$('f-kind').value,name,spec:$('f-spec').value.trim(),loc:$('f-loc').value.trim(),qty:num($('f-qty').value),unit:$('f-unit').value.trim(),price:num($('f-price').value),amount:calc(),vendor:$('f-vendor').value.trim(),url:$('f-url').value.trim(),date:$('f-date').value,status:$('f-status').value,memo:$('f-memo').value.trim(),files:att,created:old?.created||Date.now(),updated:Date.now()};
+ put(id,data);close();$('form').reset();
+});
+['f-qty','f-price'].forEach(i=>$(i).addEventListener('input',calc));
+$('f-amount').addEventListener('input',()=>{manual=$('f-amount').value!=='';calc()});
+$('f-status').addEventListener('change',()=>{if($('f-status').value!=='quote'&&!$('f-date').value)$('f-date').value=today()});
+$('addBtn').addEventListener('click',()=>open());
+$('cancelBtn').addEventListener('click',close);$('xBtn').addEventListener('click',close);$('fab').addEventListener('click',()=>open());
+if(innerWidth>640)$('budDet').open=true;
+$('ov').addEventListener('click',e=>{if(e.target===$('ov'))close()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('ov').classList.contains('on'))close()});
+$('delBtn').addEventListener('click',()=>{const b=$('delBtn');if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='정말 삭제';return}const id=editing;close();del(id)});
+$('undoBtn').addEventListener('click',()=>{if(lastDel){put(lastDel.id,lastDel.it);lastDel=null}$('toast').classList.remove('on')});
+$('cards').addEventListener('click',e=>{if(e.target.closest('a'))return;const c=e.target.closest('.card');if(c)open(c.dataset.id)});
+$('cards').addEventListener('keydown',e=>{const c=e.target.closest('.card');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open(c.dataset.id)}});
+$('chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;filt=c.dataset.t;render()});
+['fStatus','fSort'].forEach(i=>$(i).addEventListener('change',renderList));
+$('fQ').addEventListener('input',renderList);
+$('exBtn').addEventListener('click',()=>{const ex={demo:2200000,elec:2044700,light:699550,wood:4127000,film:2000000,tile:9707540,paper:2770000,floor:2559000,kitchen:4807300,furn:2900000};let n=0;for(const k in ex)if(!num(budgets[k])){budgets[k]=ex[k];n++}save();render();toast(n?`예시 예산 ${n}개를 채웠어요`:'이미 모든 칸에 예산이 있어요')});
+$('bkCopy').addEventListener('click',async()=>{const t=JSON.stringify({app:'interior-tracker',v:1,items:Object.fromEntries(items),budgets});try{await navigator.clipboard.writeText(t);toast('백업을 복사했어요. 안전한 곳에 붙여두세요.')}catch(e){$('bkText').value=t;$('bkText').classList.add('on');$('bkText').select();toast('위 칸의 내용을 길게 눌러 복사하세요.')}});
+$('bkLoad').addEventListener('click',()=>{$('bkText').value='';$('bkText').classList.add('on');$('bkGoWrap').style.display='flex';$('bkText').focus()});
+$('bkGo').addEventListener('click',()=>{try{const d=JSON.parse($('bkText').value.trim());if(!d||typeof d!=='object'||!d.items)throw 0;items=new Map(Object.entries(d.items));budgets=d.budgets||{};save();render();$('bkText').classList.remove('on');$('bkGoWrap').style.display='none';toast('백업을 불러왔어요 ('+items.size+'건)')}catch(e){toast('백업 내용을 읽을 수 없어요. 복사한 내용을 그대로 붙여넣어 주세요.')}});
+$('bkClear').addEventListener('click',()=>{const b=$('bkClear');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='정말 다 지울까요? 한 번 더 누르기';setTimeout(()=>{delete b.dataset.sure;b.textContent='전체 지우기'},5000);return}const prev={items:new Map(items),budgets:{...budgets}};items=new Map();budgets={};save();render();delete b.dataset.sure;b.textContent='전체 지우기';lastDel=null;toast('전부 지웠어요',1);$('undoBtn').onclick=()=>{items=prev.items;budgets=prev.budgets;save();render();$('undoBtn').onclick=null}});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;$('tabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderList()});
+$('detail').addEventListener('click',e=>{const r=e.target.closest('tr[data-id]');if(r)open(r.dataset.id)});
+
+$('rows').addEventListener('change',e=>{const k=e.target.dataset.b;if(!k)return;const v=num(e.target.value);if(v)budgets[k]=v;else delete budgets[k];e.target.value=v?v.toLocaleString('ko-KR'):'';save();render()});
+$('copyBtn').addEventListener('click',async()=>{
+ const h=['공정','구분','품목명','규격','위치','수량','단위','단가','금액','상태','날짜','구매처','링크','메모'];
+ const rows=[...items.values()].sort((a,b)=>(TI[a.trade]??99)-(TI[b.trade]??99)).map(it=>[TN[it.trade]||'기타',K[it.kind]||'',it.name,it.spec,it.loc,it.qty,it.unit,it.price,it.amount,S[it.status]||'',it.date,it.vendor,it.url,it.memo].map(v=>String(v??'').replace(/[\t\n]/g,' ')).join('\t'));
+ try{await navigator.clipboard.writeText([h.join('\t'),...rows].join('\n'));toast('복사됐어요. 엑셀이나 구글시트에 붙여넣기 하세요.')}catch(e){toast('복사가 막혀 있어요. 이 화면에서는 복사할 수 없어요.')}
+});
+
+render();
+/* local storage */
+try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);items=new Map(Object.entries(d.items||{}));budgets=d.budgets||{}}render()}catch(e){note('이 브라우저는 저장을 막고 있어요. 다른 브라우저(크롬·사파리)로 열어주세요.')}
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

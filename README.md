@@ -1,1 +1,5 @@
-# interior-budget
+# 인테리어 견적·구매 기록
+
+로그인 없이 쓰는 인테리어 견적·구매 가계부. 데이터는 각자 브라우저에 저장됩니다.
+
+Cloudflare Pages 빌드 출력 폴더: `public`

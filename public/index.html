@@ -2,7 +2,15 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3E5C76">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="인테리어 가계부">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <title>인테리어 견적·구매 기록</title>
 <meta name="claude:search" content="집 인테리어 공사의 공정별 견적, 시공비, 자재와 조명 같은 구매 품목을 하나씩 기록하는 가계부 앱입니다. 품목, 수량, 단가, 구매처, 날짜와 상태를 넣고 공정별 예산을 적으면 공정별 예산 대비 막대그래프와 공정별 상세표가 자동으로 만들어집니다. 남색 머리띠 위에 큰 합계 숫자, 아래에 공정별 막대와 품목 카드 목록이 있는 리모델링 예산 관리표, 견적 비교표입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,7 +33,7 @@ button{cursor:pointer}
 <body>
 
 <style>
-.top{background:var(--navy);color:#fff}
+.top{background:var(--navy);color:#fff;padding-top:max(clamp(22px,3.5vw,48px),calc(env(safe-area-inset-top) + 14px))}
 .top h1{font-size:clamp(28px,4.4vw,46px);line-height:1.05;margin:0 0 6px;font-weight:700}
 .top p{margin:0;color:#d6e0ea;font-size:15px}
 .head{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}

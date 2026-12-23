@@ -94,7 +94,7 @@ button{cursor:pointer}
   <h2>공정별 합계</h2>
   <p class="sub">공정마다 예산을 적어두면 견적을 받았을 때 많이 나온 건지 바로 보여요. 감이 안 오면 아래에서 예시 예산을 불러와 고쳐 써도 돼요.</p>
   <div class="chart"><svg id="chart" role="img" aria-label="공정별 예산과 실제 금액 막대그래프"></svg></div>
-  <div class="legend" style="margin:6px 0 22px"><span><i style="background:var(--navy2)"></i>결제 완료</span><span><i style="background:var(--soft)"></i>구매 예정</span><span><i style="border:2px solid var(--acc2);background:none"></i>예산 (참고)</span></div>
+  <div class="legend" style="margin:6px 0 22px"><span><i style="background:var(--navy2)"></i>결제 완료</span><span><i style="background:var(--soft)"></i>구매 예정</span><span><i style="border:1px solid var(--line);background:var(--card)"></i>예산 (막대 전체)</span><span><i style="background:var(--acc2)"></i>예산 초과</span></div>
   <details id="budDet" class="bud"><summary>공정별 예산 보기·고치기</summary><div class="ex"><button type="button" class="ghost" id="catBtn">공정 이름 고치기·추가·삭제</button><button type="button" class="ghost" id="exBtn">예시 예산 불러오기 (25평 아파트 예시)</button><span>비어 있는 칸만 채워요. 예시 집 기준이라 평수·자재에 따라 달라져요.</span></div><div class="rows" id="rows"></div></details>
  </div>
 </section>
@@ -278,6 +278,8 @@ body.lock{overflow:hidden}
    <button type="button" class="ghost" id="bkLoad">백업 불러오기</button>
    <button type="button" class="ghost warn" id="bkClear">전체 지우기</button>
   </div>
+  <div class="btns"><input id="codeIn" placeholder="불러오기 코드" aria-label="불러오기 코드" style="min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;font-size:16px;flex:1 1 160px;max-width:260px;color:var(--ink)"><button type="button" class="ghost" id="codeBtn">코드로 불러오기</button>
+  </div>
   <textarea id="bkText" placeholder="복사해둔 백업 내용을 여기에 붙여넣고 아래 버튼을 누르세요" aria-label="백업 붙여넣기"></textarea>
   <div class="btns" id="bkGoWrap" style="display:none"><button type="button" class="save" id="bkGo">이 내용으로 불러오기</button></div>
  </div>
@@ -402,18 +404,23 @@ function render(){
  drawChart();renderList();renderV();
 }
 function drawChart(){
- const svg=$('chart'),W=svg.clientWidth||600,H=300,pb=48,pt=24,s=sums();
+ const svg=$('chart'),W=svg.clientWidth||600,H=300,pb=48,pt=30,s=sums();
  const ks=T.map(t=>t[0]).filter(k=>num(budgets[k])||s.by[k].paid+s.by[k].plan);
  if(!ks.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">예산이나 항목을 넣으면 그래프가 그려져요</text>`;return}
  let mx=1;ks.forEach(k=>mx=Math.max(mx,num(budgets[k]),s.by[k].paid+s.by[k].plan));
- const cw=W/ks.length,bw=Math.min(36,cw*.32),y=v=>H-pb-(v/mx)*(H-pb-pt),sm=W<520;
+ const cw=W/ks.length,bw=Math.max(14,Math.min(46,cw*.55)),base=H-pb,hgt=v=>(v/mx)*(base-pt),sm=W<520;
+ const man=v=>v>=10000?Math.round(v/10000).toLocaleString('ko-KR'):(v?'<1':'0');
  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
- svg.innerHTML=`<line x1="0" x2="${W}" y1="${H-pb}" y2="${H-pb}" stroke="var(--line)"/>`+ks.map((k,i)=>{const cx=cw*i+cw/2,b=num(budgets[k]),p=s.by[k].paid,l=s.by[k].plan,a=p+l;
-  const lab=v=>v>=10000?Math.round(v/10000).toLocaleString('ko-KR'):(v?'<1':'0');
-  return `${b?`<rect x="${cx-bw-2}" y="${y(b)}" width="${bw}" height="${H-pb-y(b)}" fill="none" stroke="var(--acc2)" stroke-width="2" rx="3"/>${sm?'':`<text x="${cx-bw/2-2}" y="${y(b)-6}" text-anchor="middle">${lab(b)}</text>`}`:''}
-  <rect x="${cx+2}" y="${y(p)}" width="${bw}" height="${H-pb-y(p)}" fill="var(--navy2)"/><rect x="${cx+2}" y="${y(a)}" width="${bw}" height="${y(p)-y(a)}" fill="var(--soft)"/>
-  ${a?`<text class="v" x="${cx+2+bw/2}" y="${y(a)-6}" text-anchor="middle">${lab(a)}</text>`:''}
-  <text x="${cx}" y="${H-pb+18}" text-anchor="middle" ${sm?`transform="rotate(-35 ${cx} ${H-pb+18})" style="text-anchor:end"`:''}>${esc(TN[k])}</text>`}).join('')+`<text x="0" y="12">단위 만원</text>`;
+ svg.innerHTML=`<line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--line)"/>`+ks.map((k,i)=>{const cx=cw*i+cw/2,x=cx-bw/2,b=num(budgets[k]),p=s.by[k].paid,l=s.by[k].plan,a=p+l;
+  const hp=hgt(Math.min(p,b||p)),ha=hgt(Math.min(a,b||a)),ho=b&&a>b?hgt(a-b):0,top=base-Math.max(hgt(b),hgt(a));
+  let lab='';
+  if(b){lab=sm?(a?`${Math.round(a/b*100)}%`:''):`${man(a)} / ${man(b)}`}else if(a){lab=man(a)}
+  return `${b?`<rect x="${x}" y="${base-hgt(b)}" width="${bw}" height="${hgt(b)}" rx="4" fill="var(--card)" stroke="var(--mut)" stroke-opacity=".45" stroke-width="1.2"/>`:''}
+  <rect x="${x}" y="${base-ha}" width="${bw}" height="${ha}" rx="3" fill="var(--soft)"/>
+  <rect x="${x}" y="${base-hp}" width="${bw}" height="${hp}" rx="3" fill="var(--navy2)"/>
+  ${ho?`<rect x="${x}" y="${base-hgt(b)-ho}" width="${bw}" height="${ho}" rx="3" fill="var(--acc2)"/>`:''}
+  ${lab?`<text class="v" x="${cx}" y="${top-6}" text-anchor="middle"${ho?' style="fill:var(--acc2)"':''}>${lab}</text>`:''}
+  <text x="${cx}" y="${base+18}" text-anchor="middle" ${sm?`transform="rotate(-35 ${cx} ${base+18})" style="text-anchor:end"`:''}>${esc(TN[k])}</text>`}).join('')+`<text x="0" y="12">${sm?'예산 대비 사용 %':'사용 / 예산 · 만원'}</text>`;
 }
 const chartRO=new ResizeObserver(()=>drawChart());chartRO.observe($('chart'));
 function renderDetail(arr){
@@ -536,6 +543,11 @@ $('cSave').addEventListener('click',()=>{const c=ct.map(([k,n])=>[k,n.trim()]);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('catOv').classList.contains('on'))closeCats()});
 $('exBtn').addEventListener('click',()=>{const ex={demo:2200000,elec:2044700,light:699550,wood:4127000,film:2000000,tile:9707540,paper:2770000,floor:2559000,kitchen:4807300,furn:2900000};let n=0;for(const k in ex)if(TN[k]&&!num(budgets[k])){budgets[k]=ex[k];n++}save();render();toast(n?`예시 예산 ${n}개를 채웠어요`:'이미 모든 칸에 예산이 있어요')});
 $('bkCopy').addEventListener('click',async()=>{const t=JSON.stringify({app:'interior-tracker',v:1,items:Object.fromEntries(items),budgets,cats:T,vendors:Object.fromEntries(vendors)});try{await navigator.clipboard.writeText(t);toast('백업을 복사했어요. 안전한 곳에 붙여두세요.')}catch(e){$('bkText').value=t;$('bkText').classList.add('on');$('bkText').select();toast('위 칸의 내용을 길게 눌러 복사하세요.')}});
+const PRESET={"업체":{"vendors":{"v20261220":{"id":"v20261220","trade":"furn","name":"미소가구","phone":"010-8323-8885","insta":"","est":1600000,"memo":"시스템장 + 문틀 시공 기준 160만원 (구성·필름 자재 따라 변동). 시공 지역: 서울/경기/아산. 붙박이장 여기서 할 예정","contacted":false,"quoted":false,"chosen":true,"created":1798000000000},"v20261221":{"id":"v20261221","trade":"tile","name":"올데이바스","phone":"010-7979-7653","insta":"@tile_beom","est":0,"memo":"욕실 2칸 · 주방 타일 · 신발장","contacted":false,"quoted":false,"chosen":false,"created":1798000000001},"v20261222":{"id":"v20261222","trade":"elec","name":"전기 (업체명 미기재)","phone":"010-8598-2222","insta":"","est":0,"memo":"조명·전기 전체 작업, 기초~마무리. 조명·스위치는 건축주 구매","contacted":false,"quoted":false,"chosen":false,"created":1798000000002},"v20261223":{"id":"v20261223","trade":"film","name":"상주인테리어필름","phone":"010-5885-2758","insta":"@sangju_interior_film","est":0,"memo":"샷시, 방문+문틀, 신발장, 중문, 방화문, 현관문, 걸레받이, 붙박이장","contacted":false,"quoted":false,"chosen":false,"created":1798000000003},"v20261224":{"id":"v20261224","trade":"paper","name":"도배 (업체명 미기재)","phone":"010-2625-5126","insta":"@ttig.i","est":0,"memo":"프리모 99113-2, 벽·천장 전체 띄움시공. 24평 기준 200만원 초반","contacted":false,"quoted":false,"chosen":false,"created":1798000000004},"v20261225":{"id":"v20261225","trade":"floor","name":"장판 (업체명 미기재)","phone":"010-2532-5128","insta":"","est":0,"memo":"KCC 포레스톤 5T 장판, 24평 기준 200만원 중반. 우리는 강마루라 참고용","contacted":false,"quoted":false,"chosen":false,"created":1798000000005},"v202612306":{"id":"v202612306","trade":"demo","name":"수빈철거","phone":"010-2432-6676","insta":"","est":0,"memo":"깔끔한 시공, 공정 팁까지. 욕실 철거는 안 함. 일정 여유(4일 이상) 있을 때 추천","contacted":false,"quoted":false,"chosen":false,"created":1798000000006},"v202612307":{"id":"v202612307","trade":"demo","name":"다다바닥재철거","phone":"","insta":"","est":0,"memo":"마루 철거. 바닥 평탄화까지 꼼꼼, 견적 합리적. 연락처 미기재","contacted":false,"quoted":false,"chosen":false,"created":1798000000007},"v202612308":{"id":"v202612308","trade":"window","name":"선진윈도우","phone":"010-4553-6747","insta":"","est":0,"memo":"KCC 샷시, BRP 사업 가능. 견적에 터닝도어 포함","contacted":false,"quoted":false,"chosen":false,"created":1798000000008,"tradeName":"샷시"},"v202612309":{"id":"v202612309","trade":"elec","name":"한성LED","phone":"","insta":"","est":0,"memo":"전기·목공 함께 진행 가능. 연락이 가끔 어려움. 연락처 미기재","contacted":false,"quoted":false,"chosen":false,"created":1798000000009},"v2026123010":{"id":"v2026123010","trade":"tile","name":"디타일","phone":"","insta":"","est":0,"memo":"화장실. 실리콘 색상까지 꼼꼼하게 챙겨줌. 연락처 미기재","contacted":false,"quoted":false,"chosen":false,"created":1798000000010},"v2026123011":{"id":"v2026123011","trade":"film","name":"고집필름","phone":"","insta":"","est":0,"memo":"필름·실리콘 마감 만족. 실리콘 색상은 시공 전 확인. 연락처 미기재","contacted":false,"quoted":false,"chosen":false,"created":1798000000011},"v2026123012":{"id":"v2026123012","trade":"paper","name":"영진벽지 채반장님","phone":"02-2264-2300","insta":"","est":0,"memo":"도배·장판. 방산시장 유명 반장님. 예약이 빨리 차서 미리 일정 잡기","contacted":false,"quoted":false,"chosen":false,"created":1798000000012},"v2026123013":{"id":"v2026123013","trade":"clean","name":"클린캐슬 지서윤 팀장님","phone":"","insta":"","est":0,"memo":"견적은 살짝 높지만 가구 탈거까지 꼼꼼. 연락처 미기재","contacted":false,"quoted":false,"chosen":false,"created":1798000000013,"tradeName":"입주청소"},"v2026123014":{"id":"v2026123014","trade":"wood","name":"패브릭라인 (평택) · 중문","phone":"010-6641-8118","insta":"","est":0,"memo":"중문. 요청사항 잘 반영. 실측은 다른 공정이 거의 끝난 뒤","contacted":false,"quoted":false,"chosen":false,"created":1798000000014}}}};
+$('codeBtn').addEventListener('click',()=>{const c=$('codeIn').value.trim();const d=PRESET[c];if(!d){toast('코드를 찾을 수 없어요');return}
+ const old=vendors.get('v20261226');if(old&&/모닝테크/.test(old.name))vendors.delete('v20261226');
+ let n=0,nc=false;for(const [id,v] of Object.entries(d.vendors)){if(vendors.has(id))continue;if(!TN[v.trade]&&v.tradeName){const ei=T.findIndex(x=>x[0]==='etc');T.splice(ei<0?T.length:ei,0,[v.trade,v.tradeName]);TN[v.trade]=v.tradeName;nc=true}vendors.set(id,{...v,trade:TN[v.trade]?v.trade:'etc'});n++}
+ if(nc)buildCats();save();render();$('codeIn').value='';toast(n?`업체 ${n}곳을 추가했어요`:'이미 다 들어 있는 업체예요')});
 $('bkLoad').addEventListener('click',()=>{$('bkText').value='';$('bkText').classList.add('on');$('bkGoWrap').style.display='flex';$('bkText').focus()});
 $('bkGo').addEventListener('click',()=>{try{const d=JSON.parse($('bkText').value.trim());if(!d||typeof d!=='object')throw 0;if(!d.items&&d.vendors&&typeof d.vendors==='object'){let n=0,nc=false;for(const [id,v] of Object.entries(d.vendors)){if(!v||!v.name||vendors.has(id))continue;if(!TN[v.trade]&&v.tradeName&&/^[a-z]\w*$/.test(v.trade)){const ei=T.findIndex(c=>c[0]==='etc');T.splice(ei<0?T.length:ei,0,[v.trade,String(v.tradeName).slice(0,20)]);TN[v.trade]=v.tradeName;nc=true}vendors.set(id,{...v,id,trade:TN[v.trade]?v.trade:'etc'});n++}if(nc)buildCats();save();render();$('bkText').classList.remove('on');$('bkGoWrap').style.display='none';toast(n?'업체 '+n+'곳을 추가했어요':'이미 다 들어 있는 업체예요');return}if(!d.items)throw 0;vendors=new Map(Object.entries(d.vendors||{}));items=new Map(Object.entries(d.items));budgets=d.budgets||{};T=okCats(d.cats)?d.cats:DEF.map(x=>[...x]);buildCats();save();render();$('bkText').classList.remove('on');$('bkGoWrap').style.display='none';toast('백업을 불러왔어요 ('+items.size+'건)')}catch(e){toast('백업 내용을 읽을 수 없어요. 복사한 내용을 그대로 붙여넣어 주세요.')}});
 $('bkClear').addEventListener('click',()=>{const b=$('bkClear');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='정말 다 지울까요? 한 번 더 누르기';setTimeout(()=>{delete b.dataset.sure;b.textContent='전체 지우기'},5000);return}const prev={items:new Map(items),budgets:{...budgets},vendors:new Map(vendors)};items=new Map();budgets={};vendors=new Map();save();render();delete b.dataset.sure;b.textContent='전체 지우기';lastDel=null;toast('전부 지웠어요',1);$('undoBtn').onclick=()=>{items=prev.items;budgets=prev.budgets;vendors=prev.vendors;save();render();$('undoBtn').onclick=null}});

@@ -236,6 +236,37 @@ body.lock{overflow:hidden}
 .bk textarea.on{display:block}
 .bk .warn{color:var(--acc2)}
 </style>
+<style>
+.vd{border-top:1px solid var(--line)}
+.vhead{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:flex-end;margin-bottom:14px}
+.vsum{color:var(--mut);font-size:14px}
+.vadd{background:var(--navy);color:#fff;border:0;border-radius:10px;min-height:44px;padding:8px 16px;font-weight:600}
+.vl{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.vc{background:var(--card);border-radius:12px;padding:14px 16px;display:grid;gap:6px;border:2px solid transparent}
+.vc.ch{border-color:var(--navy2)}
+.vt{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.vt b{font-size:17px;line-height:1.3}
+.vt .tg{font-size:12.5px;color:var(--mut);display:block;font-weight:400}
+.ve{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:36px;padding:4px 12px;font-size:13px;flex:none}
+.vi{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14.5px}
+.vi a{color:var(--navy2);font-weight:600;text-decoration:none}
+.vm{font-size:14px;color:var(--mut)}
+.vest{font-size:14.5px}.vest b{font-variant-numeric:tabular-nums}
+.chk{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chk label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px 6px 8px;min-height:40px;font-size:14px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--navy);margin:0}
+.chk label:has(input:checked){background:var(--navy);border-color:var(--navy);color:#fff}
+.vchk{display:flex;flex-wrap:wrap;gap:8px}
+.vchk label{display:flex!important;align-items:center;gap:8px;grid-template-columns:none;color:var(--ink)!important;font-size:15px!important}
+.vchk input{width:22px;height:22px;min-height:0!important;accent-color:var(--navy)}
+</style>
+<section class="sec band vd">
+ <div class="wrap">
+  <div class="vhead"><div><h2>업체 리스트</h2><div class="vsum" id="vSum">업체를 추가해 연락·견적 상황을 체크해요</div></div><button type="button" class="vadd" id="vAddBtn">+ 업체 추가</button></div>
+  <div class="vl" id="vList"></div>
+ </div>
+</section>
+
 <section class="sec band bk">
  <div class="wrap">
   <h2>저장과 백업</h2>
@@ -289,6 +320,22 @@ body.lock{overflow:hidden}
  </form>
 </div>
 <button class="fab" id="fab" type="button" aria-label="항목 추가">+</button>
+<div class="ov" id="vOv" role="dialog" aria-modal="true" aria-labelledby="vTitle">
+ <form class="dlg" id="vForm" novalidate>
+  <div class="dh"><h3 id="vTitle">업체 추가</h3><button type="button" class="x" id="vX" aria-label="닫기">✕</button></div>
+  <div class="grid">
+   <label>공정<select id="v-trade"></select></label>
+   <label>업체명<input id="v-name" placeholder="예: 미소가구"></label>
+   <label>연락처<input id="v-phone" type="tel" inputmode="tel" placeholder="010-0000-0000"></label>
+   <label>인스타그램<input id="v-insta" placeholder="@아이디"></label>
+   <label class="w">대략 견적 (원)<input id="v-est" type="number" inputmode="numeric" min="0" step="any" placeholder="예: 1600000"></label>
+   <div class="w vchk"><label><input type="checkbox" id="v-c1">연락함</label><label><input type="checkbox" id="v-c2">견적서 받음</label><label><input type="checkbox" id="v-c3">이 업체로 선택</label></div>
+   <label class="w">메모<textarea id="v-memo" placeholder="시공 범위, 참고 가격, 통화 내용 등"></textarea></label>
+  </div>
+  <div class="err" id="vErr"></div>
+  <div class="acts"><button class="del" id="vDel" type="button">삭제</button><div><button class="ghost" id="vCancel" type="button">닫기</button><button class="save" type="submit">저장</button></div></div>
+ </form>
+</div>
 <div class="ov" id="catOv" role="dialog" aria-modal="true" aria-labelledby="cTitle">
  <div class="dlg">
   <div class="dh"><h3 id="cTitle">공정 카테고리</h3><button type="button" class="x" id="cX" aria-label="닫기">✕</button></div>
@@ -312,13 +359,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const won=n=>Math.round(Number(n)||0).toLocaleString('ko-KR')+'원';
 const num=v=>{const n=parseFloat(String(v??'').replace(/[^\d.\-]/g,''));return isFinite(n)?n:0};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const KEY='interior-tracker-v1';let items=new Map(),budgets={},db=null,att=[],view='cards',editing=null,manual=false,lastDel=null,filt='all',toastTimer=0;
+const KEY='interior-tracker-v1';let vendors=new Map(),vEdit=null,items=new Map(),budgets={},db=null,att=[],view='cards',editing=null,manual=false,lastDel=null,filt='all',toastTimer=0;
 
 function buildCats(){
  TN=Object.fromEntries(T);TI=Object.fromEntries(T.map((t,i)=>[t[0],i]));
  if(filt!=='all'&&!TN[filt])filt='all';
  $('rows').innerHTML=T.map(([k,n])=>`<div class="row" data-k="${esc(k)}"><div class="rn">${esc(n)}<small>0건</small></div><div class="track"><i class="pd"></i><i class="pl"></i><b class="mk"></b></div><div class="nums"><span class="sum">0원</span><label>예산 <input inputmode="numeric" data-b="${esc(k)}" aria-label="${esc(n)} 예산" placeholder="—"></label></div></div>`).join('');
  $('chips').innerHTML=[['all','전체'],...T].map(([k,n])=>`<button type="button" class="chip" data-t="${esc(k)}" aria-pressed="${k===filt}">${esc(n)}<small>0</small></button>`).join('');
+ const vc=$('v-trade').value;$('v-trade').innerHTML=T.map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('');if(TN[vc])$('v-trade').value=vc;
  const cur=$('f-trade').value;$('f-trade').innerHTML=T.map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('');if(TN[cur])$('f-trade').value=cur;
 }
 buildCats();
@@ -349,7 +397,7 @@ function render(){
  });
  const cnt={all:items.size};for(const it of items.values())cnt[it.trade]=(cnt[it.trade]||0)+1;
  document.querySelectorAll('.chip').forEach(c=>{c.querySelector('small').textContent=cnt[c.dataset.t]||0;c.setAttribute('aria-pressed',c.dataset.t===filt)});
- drawChart();renderList();
+ drawChart();renderList();renderV();
 }
 function drawChart(){
  const svg=$('chart'),W=svg.clientWidth||600,H=300,pb=48,pt=24,s=sums();
@@ -402,7 +450,7 @@ function open(id){
  att=[...(it?.files||[])];calc();$('ov').classList.add('on');$('ov').scrollTop=0;document.body.classList.add('lock');if(innerWidth>640)setTimeout(()=>$('f-name').focus(),30);
 }
 function close(){$('ov').classList.remove('on');document.body.classList.remove('lock');editing=null}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({v:1,items:Object.fromEntries(items),budgets,cats:T,saved:Date.now()}))}catch(e){note('저장하지 못했어요. 브라우저 저장 공간이나 설정을 확인해 주세요.')}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({v:1,items:Object.fromEntries(items),budgets,cats:T,vendors:Object.fromEntries(vendors),saved:Date.now()}))}catch(e){note('저장하지 못했어요. 브라우저 저장 공간이나 설정을 확인해 주세요.')}}
 function put(id,data){items.set(id,data);save();render()}
 function del(id){const it=items.get(id);if(!it)return;items.delete(id);save();render();lastDel={id,it};$('undoBtn').onclick=null;toast('‘'+it.name+'’ 삭제됨',1)}
 function toast(t,u){$('toastT').textContent=t;$('undoBtn').style.display=u?'':'none';$('toast').classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('on'),7000)}
@@ -430,6 +478,35 @@ $('cards').addEventListener('keydown',e=>{const c=e.target.closest('.card');if(c
 $('chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;filt=c.dataset.t;render()});
 ['fStatus','fSort'].forEach(i=>$(i).addEventListener('change',renderList));
 $('fQ').addEventListener('input',renderList);
+function renderV(){
+ const arr=[...vendors.values()].sort((a,b)=>(b.chosen?1:0)-(a.chosen?1:0)||(TI[a.trade]??99)-(TI[b.trade]??99)||(a.created||0)-(b.created||0));
+ const c1=arr.filter(v=>v.contacted).length,c2=arr.filter(v=>v.quoted).length,c3=arr.filter(v=>v.chosen).length;
+ $('vSum').textContent=arr.length?`${arr.length}곳 · 연락 ${c1} · 견적 받음 ${c2} · 선택 ${c3}`:'업체를 추가해 연락·견적 상황을 체크해요';
+ if(!arr.length){$('vList').innerHTML='<div class="empty" style="grid-column:1/-1"><b>아직 업체가 없어요</b><p>추천받은 업체를 ‘+ 업체 추가’로 넣고, 연락했는지·견적서 받았는지 체크해 보세요.</p></div>';return}
+ $('vList').innerHTML=arr.map(v=>{const ph=String(v.phone||'').replace(/[^\d+]/g,''),ig=String(v.insta||'').replace(/^@/,'').replace(/[^\w.]/g,'');
+  return `<div class="vc${v.chosen?' ch':''}" data-v="${esc(v.id)}"><div class="vt"><b>${esc(v.name)}<span class="tg">${esc(TN[v.trade]||'기타')}${v.chosen?' · 선택한 업체':''}</span></b><button type="button" class="ve" data-ve="${esc(v.id)}">수정</button></div>
+  <div class="vi">${ph?`<a href="tel:${esc(ph)}">${esc(v.phone)}</a>`:''}${ig?`<a href="https://instagram.com/${esc(ig)}" target="_blank" rel="noopener">@${esc(ig)}</a>`:''}</div>
+  ${num(v.est)?`<div class="vest">대략 견적 <b>${esc(won(v.est))}</b></div>`:''}${v.memo?`<div class="vm">${esc(v.memo)}</div>`:''}
+  <div class="chk"><label><input type="checkbox" data-f="contacted" ${v.contacted?'checked':''}>연락함</label><label><input type="checkbox" data-f="quoted" ${v.quoted?'checked':''}>견적서 받음</label><label><input type="checkbox" data-f="chosen" ${v.chosen?'checked':''}>선택</label></div></div>`}).join('');
+}
+function openV(id){vEdit=id||null;const v=id?vendors.get(id):null;$('vErr').textContent='';
+ $('vTitle').textContent=v?'업체 수정':'업체 추가';$('vDel').style.visibility=v?'visible':'hidden';$('vDel').classList.remove('sure');$('vDel').textContent='삭제';
+ const d=v||{trade:filt!=='all'?filt:T[0][0]};
+ $('v-trade').value=TN[d.trade]?d.trade:T[0][0];$('v-name').value=d.name||'';$('v-phone').value=d.phone||'';$('v-insta').value=d.insta||'';$('v-est').value=num(d.est)||'';$('v-memo').value=d.memo||'';
+ $('v-c1').checked=!!d.contacted;$('v-c2').checked=!!d.quoted;$('v-c3').checked=!!d.chosen;
+ $('vOv').classList.add('on');$('vOv').scrollTop=0;document.body.classList.add('lock');if(innerWidth>640)setTimeout(()=>$('v-name').focus(),30)}
+function closeV(){$('vOv').classList.remove('on');document.body.classList.remove('lock');vEdit=null}
+$('vAddBtn').addEventListener('click',()=>openV());
+$('vX').addEventListener('click',closeV);$('vCancel').addEventListener('click',closeV);
+$('vOv').addEventListener('click',e=>{if(e.target===$('vOv'))closeV()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('vOv').classList.contains('on'))closeV()});
+$('vForm').addEventListener('submit',e=>{e.preventDefault();const name=$('v-name').value.trim();if(!name){$('vErr').textContent='업체명을 적어주세요.';$('v-name').focus();return}
+ const id=vEdit||('v'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),old=vendors.get(id);
+ vendors.set(id,{id,trade:$('v-trade').value,name,phone:$('v-phone').value.trim(),insta:$('v-insta').value.trim(),est:num($('v-est').value),memo:$('v-memo').value.trim(),contacted:$('v-c1').checked,quoted:$('v-c2').checked,chosen:$('v-c3').checked,created:old?.created||Date.now(),updated:Date.now()});
+ save();renderV();closeV()});
+$('vDel').addEventListener('click',()=>{const b=$('vDel');if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='정말 삭제';return}const id=vEdit,v=vendors.get(id);closeV();if(!v)return;vendors.delete(id);save();renderV();lastDel=null;toast('‘'+v.name+'’ 삭제됨',1);$('undoBtn').onclick=()=>{vendors.set(id,v);save();renderV();$('undoBtn').onclick=null}});
+$('vList').addEventListener('change',e=>{const f=e.target.dataset.f;if(!f)return;const id=e.target.closest('.vc').dataset.v,v=vendors.get(id);if(!v)return;vendors.set(id,{...v,[f]:e.target.checked,updated:Date.now()});save();renderV()});
+$('vList').addEventListener('click',e=>{const b=e.target.closest('[data-ve]');if(b)openV(b.dataset.ve)});
 function okCats(c){return Array.isArray(c)&&c.length>0&&c.every(x=>Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string')&&c.some(x=>x[0]==='etc')}
 let ct=[];
 function drawCats(){const cnt={};for(const it of items.values())cnt[it.trade]=(cnt[it.trade]||0)+1;
@@ -451,13 +528,14 @@ $('cSave').addEventListener('click',()=>{const c=ct.map(([k,n])=>[k,n.trim()]);
  const keep=new Set(c.map(x=>x[0]));let moved=0;
  for(const [id,it] of items)if(!keep.has(it.trade)){items.set(id,{...it,trade:'etc'});moved++}
  for(const k in budgets)if(!keep.has(k))delete budgets[k];
+ for(const [id,v] of vendors)if(!keep.has(v.trade))vendors.set(id,{...v,trade:'etc'});
  T=c;buildCats();save();render();closeCats();toast(moved?`저장했어요. 항목 ${moved}건은 ‘기타’로 옮겼어요.`:'공정 목록을 저장했어요.')});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('catOv').classList.contains('on'))closeCats()});
 $('exBtn').addEventListener('click',()=>{const ex={demo:2200000,elec:2044700,light:699550,wood:4127000,film:2000000,tile:9707540,paper:2770000,floor:2559000,kitchen:4807300,furn:2900000};let n=0;for(const k in ex)if(TN[k]&&!num(budgets[k])){budgets[k]=ex[k];n++}save();render();toast(n?`예시 예산 ${n}개를 채웠어요`:'이미 모든 칸에 예산이 있어요')});
-$('bkCopy').addEventListener('click',async()=>{const t=JSON.stringify({app:'interior-tracker',v:1,items:Object.fromEntries(items),budgets,cats:T});try{await navigator.clipboard.writeText(t);toast('백업을 복사했어요. 안전한 곳에 붙여두세요.')}catch(e){$('bkText').value=t;$('bkText').classList.add('on');$('bkText').select();toast('위 칸의 내용을 길게 눌러 복사하세요.')}});
+$('bkCopy').addEventListener('click',async()=>{const t=JSON.stringify({app:'interior-tracker',v:1,items:Object.fromEntries(items),budgets,cats:T,vendors:Object.fromEntries(vendors)});try{await navigator.clipboard.writeText(t);toast('백업을 복사했어요. 안전한 곳에 붙여두세요.')}catch(e){$('bkText').value=t;$('bkText').classList.add('on');$('bkText').select();toast('위 칸의 내용을 길게 눌러 복사하세요.')}});
 $('bkLoad').addEventListener('click',()=>{$('bkText').value='';$('bkText').classList.add('on');$('bkGoWrap').style.display='flex';$('bkText').focus()});
-$('bkGo').addEventListener('click',()=>{try{const d=JSON.parse($('bkText').value.trim());if(!d||typeof d!=='object'||!d.items)throw 0;items=new Map(Object.entries(d.items));budgets=d.budgets||{};T=okCats(d.cats)?d.cats:DEF.map(x=>[...x]);buildCats();save();render();$('bkText').classList.remove('on');$('bkGoWrap').style.display='none';toast('백업을 불러왔어요 ('+items.size+'건)')}catch(e){toast('백업 내용을 읽을 수 없어요. 복사한 내용을 그대로 붙여넣어 주세요.')}});
-$('bkClear').addEventListener('click',()=>{const b=$('bkClear');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='정말 다 지울까요? 한 번 더 누르기';setTimeout(()=>{delete b.dataset.sure;b.textContent='전체 지우기'},5000);return}const prev={items:new Map(items),budgets:{...budgets}};items=new Map();budgets={};save();render();delete b.dataset.sure;b.textContent='전체 지우기';lastDel=null;toast('전부 지웠어요',1);$('undoBtn').onclick=()=>{items=prev.items;budgets=prev.budgets;save();render();$('undoBtn').onclick=null}});
+$('bkGo').addEventListener('click',()=>{try{const d=JSON.parse($('bkText').value.trim());if(!d||typeof d!=='object')throw 0;if(!d.items&&d.vendors&&typeof d.vendors==='object'){let n=0;for(const [id,v] of Object.entries(d.vendors)){if(v&&v.name){vendors.set(id,{...v,id,trade:TN[v.trade]?v.trade:'etc'});n++}}save();render();$('bkText').classList.remove('on');$('bkGoWrap').style.display='none';toast('업체 '+n+'곳을 추가했어요');return}if(!d.items)throw 0;vendors=new Map(Object.entries(d.vendors||{}));items=new Map(Object.entries(d.items));budgets=d.budgets||{};T=okCats(d.cats)?d.cats:DEF.map(x=>[...x]);buildCats();save();render();$('bkText').classList.remove('on');$('bkGoWrap').style.display='none';toast('백업을 불러왔어요 ('+items.size+'건)')}catch(e){toast('백업 내용을 읽을 수 없어요. 복사한 내용을 그대로 붙여넣어 주세요.')}});
+$('bkClear').addEventListener('click',()=>{const b=$('bkClear');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='정말 다 지울까요? 한 번 더 누르기';setTimeout(()=>{delete b.dataset.sure;b.textContent='전체 지우기'},5000);return}const prev={items:new Map(items),budgets:{...budgets},vendors:new Map(vendors)};items=new Map();budgets={};vendors=new Map();save();render();delete b.dataset.sure;b.textContent='전체 지우기';lastDel=null;toast('전부 지웠어요',1);$('undoBtn').onclick=()=>{items=prev.items;budgets=prev.budgets;vendors=prev.vendors;save();render();$('undoBtn').onclick=null}});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;$('tabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderList()});
 $('detail').addEventListener('click',e=>{const r=e.target.closest('tr[data-id]');if(r)open(r.dataset.id)});
 
@@ -470,7 +548,7 @@ $('copyBtn').addEventListener('click',async()=>{
 
 render();
 /* local storage */
-try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);items=new Map(Object.entries(d.items||{}));budgets=d.budgets||{};if(okCats(d.cats)){T=d.cats;buildCats()}}render()}catch(e){note('이 브라우저는 저장을 막고 있어요. 다른 브라우저(크롬·사파리)로 열어주세요.')}
+try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);items=new Map(Object.entries(d.items||{}));budgets=d.budgets||{};if(okCats(d.cats)){T=d.cats;buildCats()}vendors=new Map(Object.entries(d.vendors||{}))}render()}catch(e){note('이 브라우저는 저장을 막고 있어요. 다른 브라우저(크롬·사파리)로 열어주세요.')}
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
